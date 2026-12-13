@@ -1,10 +1,12 @@
 # Ram Vastar Bhandar
 
-A local demo storefront for sarees and suits. Catalogue products, prices, stock and illustrations are samples, not verified store inventory. Checkout creates a demo cash-on-delivery receipt and updates inventory; it does not take payments, initiate delivery, or send messages. Use fictional checkout details.
+A runnable saree and suit **storefront demo**. Browse an illustrated collection, choose a size or drape, keep a shopping bag across visits, and complete a sample checkout backed by SQLite.
 
-## Run locally
+Products, prices, availability, and illustrations are demo data. Checkout records a sample cash-on-delivery receipt and updates local inventory. It does not collect payments, send messages, or dispatch orders. Use fictional details.
 
-From the repository root:
+## Start the storefront
+
+Requires Python 3.10 or later. From the root of this repository:
 
 ```bash
 python3 -m venv .venv
@@ -13,23 +15,54 @@ python -m pip install -r requirements.txt
 python app.py
 ```
 
-Open <http://127.0.0.1:8000>. Flask serves the UI and API on the same port; there is no separate frontend build.
+Open <http://127.0.0.1:8000>. Flask serves the website and API from the same address. There is no Node.js dependency, frontend build, or API key. Keep this demo on localhost; it does not include customer authentication, payment processing, or a production deployment setup.
 
-## Storefront walkthrough
+### Try it
 
-1. Browse the **Sarees** or **Suits** collection, or search by name.
-2. Open a piece, pick a variant, and add it to the bag. The bag stays available after a refresh.
-3. Continue to checkout with fictional details and choose **Place demo order**.
-4. The server validates stock and prices and returns a receipt number.
+1. Browse **Sarees** or **Suits**, or search for a product name.
+2. Open a product, choose an available variant, and add it to the bag. Refresh to see that the bag is restored.
+3. Continue to checkout and place a demo order using fictional contact and address details.
+4. Check the returned receipt. SQLite updates the selected variant's stock when the order is recorded.
 
-The illustrated hero uses layered CSS perspective and responds to a desktop pointer. The layout works on mobile and respects reduced-motion preferences.
+## How it works
 
-## Commerce backend
+```text
+catalog.json -> Flask product API -> filterable storefront and local bag
+                                             |
+                                   demo checkout request
+                                             |
+                            Flask validates stock and prices
+                                             |
+                        SQLite transaction: stock and receipt
+```
 
-- `GET /api/products`: sample catalogue, available variants, and current stock.
-- `POST /api/orders`: validates the bag and demo checkout fields, recalculates prices server-side, and reserves stock and saves a receipt in one SQLite transaction. Safe retries reuse the same request ID and do not reserve stock twice.
-- Delivery is a sample INR 99 below INR 3,000 and free at or above that value.
-- Orders and inventory live in `instance/store.sqlite3` by default; `RAM_STORE_DB` can select another file. Receipts do not contain customer contact or address fields. The prototype does not provide real order fulfilment, authentication, or a public admin interface. Keep it on localhost.
-- Product illustrations are original placeholder artwork. Replace them with the store's approved product photography before accepting customer orders.
+| File | Role |
+| --- | --- |
+| `index.html`, `styles.css`, `storefront.js` | Storefront, collection filters, product options, bag, and checkout |
+| `catalog.json`, `assets/` | Sample collection and illustrations |
+| `app.py` | Same-origin Flask API, stock validation, pricing, and receipt creation |
+| `tests/` | API and saved-bag regression tests |
 
-Run the API tests with `python -m unittest discover -s tests -v`.
+- `GET /api/products` returns the sample catalogue with inventory for each variant.
+- `POST /api/orders` validates the submitted bag, calculates prices on the server, updates stock, and records the receipt in one transaction. Repeating the same checkout ID and payload returns the original receipt.
+- Sample delivery costs ₹99 below ₹3,000 and is free at or above ₹3,000.
+- The database is created at `instance/store.sqlite3`. To try a clean catalogue without changing existing demo orders, start the app with a new path, for example `RAM_STORE_DB="$PWD/instance/fresh-demo.sqlite3" python app.py`.
+- Receipt records omit plaintext checkout contact and address fields. The prototype retains a request fingerprint for safe retries; it is not designed for real customer data.
+
+## Verify
+
+Run the API suite from the repository root with the virtual environment active:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+For the optional Chromium regressions covering a saved bag while the catalogue is loading:
+
+```bash
+python -m pip install playwright
+python -m playwright install chromium
+RVB_TEST_BROWSER=1 python -m unittest discover -s tests -v
+```
+
+The illustrated hero responds to desktop pointer input. The layout adapts to small screens, and the page honors reduced-motion preferences.
